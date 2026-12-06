@@ -1,19 +1,90 @@
 """
 إعدادات المشروع المركزية (Member 1).
 
-تقرأ هذه الوحدة جميع القيم من ملف `.env` باستخدام Pydantic Settings
-لتوحيد الإعدادات بين جميع أجزاء المشروع وتجنب كتابة القيم بشكل ثابت داخل الكود.
+تقرأ هذه الوحدة جميع القيم من متغيرات البيئة وملف `.env` باستخدام Pydantic Settings،
+ومع دعم تلقائي لقراءة `streamlit.secrets` عند النشر على Streamlit Community Cloud
+مع التعامل الآمن خارج بيئة Streamlit (مثل اختبارات pytest).
 """
 
+from __future__ import annotations
+
+import os
+import tempfile
+from collections.abc import Mapping
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
+from dotenv import dotenv_values
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+def _flatten_secrets(mapping: Mapping[str, Any]) -> dict[str, str]:
+    """استخراج القيم البسيطة من st.secrets سواء كانت في المستوى الأعلى أو داخل أقسام فرعية."""
+    extracted: dict[str, str] = {}
+    for key, value in mapping.items():
+        if isinstance(value, Mapping):
+            for sub_key, sub_val in value.items():
+                if isinstance(sub_val, (str, int, float, bool)):
+                    extracted.setdefault(str(sub_key).upper(), str(sub_val).strip())
+        elif isinstance(value, (str, int, float, bool)):
+            extracted[str(key).upper()] = str(value).strip()
+    return extracted
+
+
+def load_streamlit_secrets_into_env(env_file: str | Path = ".env") -> None:
+    """
+    تمرير القيم الموجودة في `streamlit.secrets` إلى `os.environ` تلقائياً
+    فقط إذا لم تكن مضبوطة مسبقاً في متغيرات البيئة المحلية أو في ملف `.env`.
+    آمنة تماماً للاستدعاء خارج Streamlit (مثل pytest أو سطر الأوامر).
+    """
+    try:
+        import streamlit as st
+    except ImportError:
+        return
+
+    try:
+        raw_secrets = dict(st.secrets)
+    except Exception:  # noqa: BLE001
+        # يحدث هذا طبيعياً عند التشغيل المحلي بدون .streamlit/secrets.toml أو أثناء pytest
+        return
+
+    if not raw_secrets:
+        return
+
+    # قراءة مفاتيح .env المحلي إن وُجد حتى لا تطغى secrets على الإعدادات المحلية
+    local_env_keys: set[str] = set()
+    env_path = Path(env_file)
+    if env_path.exists():
+        local_env_keys = {
+            k.upper() for k, v in dotenv_values(env_path).items() if v is not None and str(v).strip()
+        }
+
+    flattened = _flatten_secrets(raw_secrets)
+    for key, value in flattened.items():
+        if not value:
+            continue
+        if not os.environ.get(key) and key not in local_env_keys:
+            os.environ[key] = value
+
+
+def _ensure_writable_dir(preferred: Path, fallback_subdir: str) -> Path:
+    """التحقق من قابلية الكتابة في المجلد المطلوب، والرجوع إلى مجلد /tmp عند العمل في بيئة مقيدة."""
+    try:
+        preferred.mkdir(parents=True, exist_ok=True)
+        probe = preferred / ".write_probe"
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink(missing_ok=True)
+        return preferred
+    except OSError:
+        fallback = Path(tempfile.gettempdir()) / "lecture_rag_study_assistant" / fallback_subdir
+        fallback.mkdir(parents=True, exist_ok=True)
+        return fallback
+
+
 class Settings(BaseSettings):
-    """إعدادات التطبيق المقروءة من متغيرات البيئة وملف .env."""
+    """إعدادات التطبيق المقروءة من متغيرات البيئة وملف .env و Streamlit Secrets."""
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -90,14 +161,26 @@ class Settings(BaseSettings):
     )
 
     def ensure_directories(self) -> None:
-        """التأكد من وجود مجلدات التخزين المحلية وإنشائها عند الحاجة."""
-        self.upload_dir.mkdir(parents=True, exist_ok=True)
-        self.chroma_persist_dir.mkdir(parents=True, exist_ok=True)
+        """التأكد من وجود مجلدات التخزين وقابليتها للكتابة مع دعم مسار /tmp الاحتياطي على السحابة."""
+        self.upload_dir = _ensure_writable_dir(self.upload_dir, "uploads")
+        self.chroma_persist_dir = _ensure_writable_dir(self.chroma_persist_dir, "chroma_db")
 
 
 @lru_cache(maxsize=1)
-def get_settings() -> Settings:
-    """إرجاع نسخة واحدة مخبّأة (Singleton) من إعدادات المشروع."""
+def _build_cached_settings() -> Settings:
+    """بناء وتخزين كائن الإعدادات بعد تهيئة المجلدات."""
     settings = Settings()
+    settings.gemini_api_key = settings.gemini_api_key.strip()
     settings.ensure_directories()
+    return settings
+
+
+def get_settings() -> Settings:
+    """إرجاع نسخة مخبّأة (Singleton) من إعدادات المشروع مع دعم Streamlit Secrets."""
+    load_streamlit_secrets_into_env()
+    settings = _build_cached_settings()
+    if not settings.gemini_api_key:
+        _build_cached_settings.cache_clear()
+        load_streamlit_secrets_into_env()
+        settings = _build_cached_settings()
     return settings

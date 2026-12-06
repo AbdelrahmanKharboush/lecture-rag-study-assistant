@@ -11,9 +11,20 @@
 
 from __future__ import annotations
 
+import sqlite3
+import sys
+import tempfile
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
+
+# توافق ChromaDB مع بيئة Linux (Streamlit Community Cloud) عند الحاجة لـ sqlite3 >= 3.35
+if sys.platform.startswith("linux") and sqlite3.sqlite_version_info < (3, 35, 0):
+    try:
+        __import__("pysqlite3")
+        sys.modules["sqlite3"] = sys.modules.pop("pysqlite3")
+    except ImportError:
+        pass
 
 import chromadb
 
@@ -32,7 +43,11 @@ class ChromaVectorStore:
     ) -> None:
         self.settings = settings or get_settings()
         target_dir = Path(persist_dir or self.settings.chroma_persist_dir)
-        target_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            target_dir.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            target_dir = Path(tempfile.gettempdir()) / "lecture_rag_study_assistant" / "chroma_db"
+            target_dir.mkdir(parents=True, exist_ok=True)
 
         self.client = chromadb.PersistentClient(path=str(target_dir))
         self.collection = self.client.get_or_create_collection(

@@ -27,8 +27,8 @@ def test_settings(tmp_path: Path) -> Settings:
         upload_dir=tmp_path / "uploads",
         chroma_persist_dir=tmp_path / "chroma_db",
         chroma_collection_name="test_lectures",
-        embedding_dimension=8,
-        chunk_size=120,
+        embedding_dimension=128,
+        chunk_size=200,
         chunk_overlap=20,
         min_similarity_score=0.5,
     )

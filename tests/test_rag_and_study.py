@@ -93,3 +93,28 @@ def test_mcq_generator_and_summarizer(
     assert summary.source_files == ["nlp_lec3.pdf"]
     assert summary.covered_pages == [4, 7]
     assert summary.content_markdown
+
+
+def test_load_streamlit_secrets_fallback(monkeypatch, tmp_path) -> None:
+    """التأكد من قراءة GEMINI_API_KEY و GEMINI_CHAT_MODEL من st.secrets عند غياب .env."""
+    import os
+    import sys
+    from types import SimpleNamespace
+
+    from src.config.settings import load_streamlit_secrets_into_env
+
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_CHAT_MODEL", raising=False)
+
+    fake_st = SimpleNamespace(
+        secrets={
+            "GEMINI_API_KEY": "cloud-secret-key",
+            "GEMINI_CHAT_MODEL": "gemini-3.5-flash-lite",
+        }
+    )
+    monkeypatch.setitem(sys.modules, "streamlit", fake_st)
+
+    load_streamlit_secrets_into_env(env_file=tmp_path / "nonexistent.env")
+
+    assert os.environ.get("GEMINI_API_KEY") == "cloud-secret-key"
+    assert os.environ.get("GEMINI_CHAT_MODEL") == "gemini-3.5-flash-lite"

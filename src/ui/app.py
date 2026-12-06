@@ -7,8 +7,17 @@
 
 from __future__ import annotations
 
+import sqlite3
 import sys
 from pathlib import Path
+
+# ضمان توافق sqlite3 مع ChromaDB على Linux (Streamlit Community Cloud) قبل أي استيراد
+if sys.platform.startswith("linux") and sqlite3.sqlite_version_info < (3, 35, 0):
+    try:
+        __import__("pysqlite3")
+        sys.modules["sqlite3"] = sys.modules.pop("pysqlite3")
+    except ImportError:
+        pass
 
 import streamlit as st
 
@@ -83,7 +92,7 @@ def main() -> None:
     if not settings.gemini_api_key:
         st.error(
             "⚠️ مفتاح `GEMINI_API_KEY` غير مضبوط! "
-            "انسخ ملف `.env.example` إلى `.env` وأضف مفتاح Gemini API ثم أعد تشغيل التطبيق."
+            "أضفه في ملف `.env` محلياً أو داخل **Settings → Secrets** على Streamlit Community Cloud ثم أعد تشغيل التطبيق."
         )
         st.stop()
 
