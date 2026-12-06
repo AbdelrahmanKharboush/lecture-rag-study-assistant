@@ -82,6 +82,20 @@ def sample_chunks() -> list[TextChunk]:
     ]
 
 
+@pytest.fixture(autouse=True)
+def mock_fastembed_loader(monkeypatch: pytest.MonkeyPatch) -> None:
+    """توفير نموذج FastEmbed وهمي وسريع أثناء pytest لتجنب تحميل النموذج عبر الشبكة."""
+
+    class _FakeFastEmbedModel:
+        def embed(self, texts: list[str], batch_size: int = 32) -> list[list[float]]:
+            return [[0.1] * 8 for _ in texts]
+
+    monkeypatch.setattr(
+        "src.vectorstore.embeddings._load_fastembed_model",
+        lambda model_name, cache_dir: _FakeFastEmbedModel(),
+    )
+
+
 @pytest.fixture
 def mock_gemini_client() -> MagicMock:
     """عميل Gemini وهمي يعيد Embeddings وإجابات و MCQs جاهزة للاختبار السريع."""

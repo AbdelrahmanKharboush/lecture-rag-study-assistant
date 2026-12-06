@@ -48,25 +48,33 @@ def render_sidebar(
 
             progress = st.progress(0.0)
             for idx, uploaded in enumerate(uploaded_files, start=1):
-                file_bytes = uploaded.getvalue()
-                file_hash = extractor.compute_file_hash(file_bytes)
+                try:
+                    file_bytes = uploaded.getvalue()
+                    file_hash = extractor.compute_file_hash(file_bytes)
 
-                if vector_store.file_exists(file_hash):
-                    st.info(f"الملف '{uploaded.name}' مفهرس مسبقاً.")
-                else:
-                    with st.spinner(f"جاري معالجة {uploaded.name}..."):
-                        pages = extractor.extract_from_bytes(file_bytes, source_file=uploaded.name)
-                        if not pages:
-                            st.warning(
-                                f"لم يتم استخراج نص كافٍ من '{uploaded.name}' (قد يكون ملف صور)."
+                    if vector_store.file_exists(file_hash):
+                        st.info(f"الملف '{uploaded.name}' مفهرس مسبقاً.")
+                    else:
+                        with st.spinner(f"جاري معالجة {uploaded.name}..."):
+                            pages = extractor.extract_from_bytes(
+                                file_bytes, source_file=uploaded.name
                             )
-                        else:
-                            chunks = chunker.chunk_pages(pages)
-                            vectors = embedding_service.embed_documents([c.text for c in chunks])
-                            count = vector_store.add_chunks(chunks, vectors)
-                            st.success(
-                                f"تمت فهرسة '{uploaded.name}' ({len(pages)} صفحة، {count} مقطع)."
-                            )
+                            if not pages:
+                                st.warning(
+                                    f"لم يتم استخراج نص كافٍ من '{uploaded.name}' (قد يكون ملف صور)."
+                                )
+                            else:
+                                chunks = chunker.chunk_pages(pages)
+                                vectors = embedding_service.embed_documents([c.text for c in chunks])
+                                count = vector_store.add_chunks(chunks, vectors)
+                                st.success(
+                                    f"تمت فهرسة '{uploaded.name}' ({len(pages)} صفحة، {count} مقطع)."
+                                )
+                except Exception as exc:  # noqa: BLE001
+                    st.error(
+                        f"❌ تعذّرت معالجة أو فهرسة الملف '{uploaded.name}'. "
+                        f"تفاصيل الخطأ: {exc}"
+                    )
                 progress.progress(idx / len(uploaded_files))
 
         st.divider()

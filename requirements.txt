@@ -9,8 +9,9 @@ google-genai>=1.10.0,<2.0.0
 # --- PDF text extraction ---
 PyMuPDF>=1.24.0,<2.0.0
 
-# --- Vector Database ---
+# --- Vector Database & Local Multilingual Embeddings ---
 chromadb>=0.6.0,<2.0.0
+fastembed>=0.5.0
 pysqlite3-binary>=0.5.3; sys_platform == "linux"
 
 # --- Interactive Web UI ---
