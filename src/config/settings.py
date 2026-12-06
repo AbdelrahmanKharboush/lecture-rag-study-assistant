@@ -92,6 +92,12 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    # --- إعدادات الهوية الظاهرة للتطبيق ---
+    app_title: str = Field(
+        default="AskMe — مساعدك الدراسي الذكي",
+        description="اسم وعنوان التطبيق الظاهر للمستخدمين في الواجهة.",
+    )
+
     # --- إعدادات Gemini API ---
     gemini_api_key: str = Field(
         default="",

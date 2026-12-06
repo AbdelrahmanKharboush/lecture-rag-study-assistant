@@ -77,18 +77,20 @@ def inject_rtl_styles() -> None:
 
 
 def main() -> None:
-    """الدالة الرئيسية لتشغيل واجهة المساعد الدراسي الذكي."""
+    """الدالة الرئيسية لتشغيل واجهة تطبيق AskMe."""
     st.set_page_config(
-        page_title="المساعد الدراسي الذكي للمحاضرات | Lecture RAG",
+        page_title="AskMe — مساعدك الدراسي الذكي",
         page_icon="🎓",
         layout="wide",
     )
     inject_rtl_styles()
 
-    st.title("🎓 المساعد الدراسي الذكي للمحاضرات (Lecture RAG Study Assistant)")
-    st.caption("اسأل محاضراتك بدقة، احصل على أرقام الصفحات، تدرّب على MCQs، ولخّص دروسك بسهولة.")
-
     settings = get_settings()
+    st.title(f"🎓 {settings.app_title}")
+    st.caption(
+        "اسأل محاضراتك بدقة، احصل على أرقام الصفحات والمصادر، تدرّب على أسئلة MCQs، ولخّص دروسك في ثوانٍ."
+    )
+
     if not settings.gemini_api_key:
         st.error(
             "⚠️ مفتاح `GEMINI_API_KEY` غير مضبوط! "

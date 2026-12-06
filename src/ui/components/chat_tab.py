@@ -16,7 +16,7 @@ from src.rag.rag_engine import RAGEngine
 
 def render_chat_tab(rag_engine: RAGEngine, selected_files: list[str]) -> None:
     """عرض تبويب المحادثة الدراسية الموثّقة بالمصادر."""
-    st.subheader("💬 اسأل محاضراتك")
+    st.subheader("💬 اسأل AskMe من محاضراتك")
 
     if "chat_messages" not in st.session_state:
         st.session_state.chat_messages = []
@@ -46,7 +46,7 @@ def render_chat_tab(rag_engine: RAGEngine, selected_files: list[str]) -> None:
                         )
 
     # استقبال سؤال جديد من الطالب
-    if prompt := st.chat_input("اكتب سؤالك من محتوى المحاضرات هنا..."):
+    if prompt := st.chat_input("اسأل AskMe أي سؤال من محتوى محاضراتك..."):
         if not selected_files:
             st.warning("يرجى رفع وفهرسة محاضرة واحدة على الأقل قبل طرح الأسئلة.")
             return

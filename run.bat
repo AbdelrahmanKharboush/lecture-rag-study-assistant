@@ -2,10 +2,10 @@
 setlocal
 cd /d "%~dp0"
 
-title Lecture RAG Study Assistant
+title AskMe - Smart Study Assistant
 
 echo ================================================================
-echo   Lecture RAG Study Assistant - Quick Launcher
+echo   AskMe - Smart Study Assistant (Quick Launcher)
 echo ================================================================
 echo.
 
@@ -39,7 +39,7 @@ if %errorlevel%==0 (
 )
 
 REM 3. Launch Streamlit and open the browser automatically
-echo [*] Starting Lecture RAG Study Assistant...
+echo [*] Starting AskMe...
 echo [*] Your browser will open automatically at http://localhost:8501
 echo [*] Press Ctrl+C in this window to stop the server.
 echo.

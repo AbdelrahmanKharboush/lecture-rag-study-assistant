@@ -30,7 +30,8 @@ def render_sidebar(
         قائمة أسماء ملفات المحاضرات المحددة (فارغة تعني البحث في جميع المحاضرات).
     """
     with st.sidebar:
-        st.header("📚 إدارة المحاضرات")
+        st.header("📚 مكتبة AskMe")
+        st.caption("إدارة ورفع ملفات المحاضرات")
 
         uploaded_files = st.file_uploader(
             "ارفع ملفات المحاضرات (PDF)",

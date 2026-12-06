@@ -1,5 +1,5 @@
 # ==============================================================================
-# Requirements for Lecture RAG Study Assistant
+# Requirements for AskMe (Smart Study Assistant)
 # Recommended: Python 3.10 or newer (3.11 / 3.12)
 # ==============================================================================
 

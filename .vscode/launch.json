@@ -2,7 +2,7 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Run Lecture RAG (Streamlit)",
+      "name": "Run AskMe (Streamlit)",
       "type": "debugpy",
       "request": "launch",
       "module": "streamlit",

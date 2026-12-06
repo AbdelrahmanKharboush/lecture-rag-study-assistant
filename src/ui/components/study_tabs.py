@@ -17,7 +17,7 @@ from src.study_tools.summarizer import LectureSummarizer
 
 def render_mcq_tab(mcq_generator: MCQGenerator, available_files: list[str]) -> None:
     """عرض تبويب توليد وحل أسئلة الاختيار من متعدد (MCQs)."""
-    st.subheader("📝 اختبر نفسك (أسئلة اختيار من متعدد)")
+    st.subheader("📝 اختبر نفسك مع AskMe (أسئلة اختيار من متعدد)")
 
     if not available_files:
         st.info("ارفع محاضرة واحدة على الأقل لتوليد أسئلة تدريبية.")
@@ -94,7 +94,7 @@ def render_mcq_tab(mcq_generator: MCQGenerator, available_files: list[str]) -> N
 
 def render_summary_tab(summarizer: LectureSummarizer, available_files: list[str]) -> None:
     """عرض تبويب إنشاء الملخصات الدراسية المركزة."""
-    st.subheader("📑 ملخصات مركّزة للمذاكرة")
+    st.subheader("📑 ملخصات AskMe المركّزة للمذاكرة")
 
     if not available_files:
         st.info("ارفع محاضرة واحدة على الأقل لإنشاء ملخص دراسي.")
