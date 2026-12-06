@@ -63,30 +63,40 @@ def init_services(
 
 
 def inject_rtl_styles() -> None:
-    """تنسيق مريح للقراءة باللغة العربية (RTL) ومتجاوب بالكامل مع شاشات الهاتف (Portrait Mode)."""
+    """تنسيق RTL سليم لمحتوى التطبيق دون كسر ميكانيكية الشريط الجانبي في Streamlit، مع دعم كامل للموبايل."""
     st.markdown(
         """
         <style>
-            /* --- تنسيق RTL العام ومنع التمرير الأفقي --- */
-            html, body, .stApp, [data-testid="stAppViewContainer"] {
+            /* --- إبقاء الهيكل الخارجي لـ Streamlit على LTR حتى تعمل حركة الشريط الجانبي بشكل سليم --- */
+            html,
+            body,
+            .stApp,
+            [data-testid="stAppViewContainer"],
+            header[data-testid="stHeader"] {
+                direction: ltr !important;
                 overflow-x: hidden !important;
             }
-            .stApp {
-                direction: rtl;
-                text-align: right;
-            }
-            .stChatMessage,
-            .stMarkdown,
-            .stTextInput,
-            .stSelectbox,
-            .stMultiSelect,
-            .stRadio,
+
+            /* --- تطبيق RTL على المحتوى الداخلي فقط (المحتوى الرئيسي ومحتوى القائمة الجانبية) --- */
+            [data-testid="stMainBlockContainer"],
+            .block-container,
+            section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"],
+            [data-testid="stChatMessage"],
+            [data-testid="stChatInput"],
             [data-testid="stExpander"] {
                 direction: rtl;
                 text-align: right;
-                overflow-wrap: anywhere;
-                word-break: break-word;
             }
+
+            /* منع تكسير الحروف العربية فردياً داخل العناوين والنصوص والقائمة الجانبية */
+            h1, h2, h3, h4, p, span, label, button,
+            .stMarkdown,
+            .stChatMessage,
+            section[data-testid="stSidebar"] * {
+                word-break: normal !important;
+                overflow-wrap: break-word !important;
+            }
+
             .stMarkdown table {
                 display: block;
                 max-width: 100%;
@@ -95,6 +105,49 @@ def inject_rtl_styles() -> None:
 
             /* --- تحسين تجاوب الواجهة للهواتف في الوضع الطولي (Portrait Mode) --- */
             @media (max-width: 768px) {
+                /* القائمة الجانبية كدرج منزلق (Drawer) يختفي تماماً عند الإغلاق ولا يغطي منتصف الشاشة */
+                section[data-testid="stSidebar"][aria-expanded="false"] {
+                    display: none !important;
+                    width: 0 !important;
+                    min-width: 0 !important;
+                    max-width: 0 !important;
+                    transform: translateX(-100%) !important;
+                    visibility: hidden !important;
+                    pointer-events: none !important;
+                }
+                section[data-testid="stSidebar"][aria-expanded="true"] {
+                    position: fixed !important;
+                    top: 0 !important;
+                    left: 0 !important;
+                    bottom: 0 !important;
+                    width: 85vw !important;
+                    min-width: 85vw !important;
+                    max-width: 85vw !important;
+                    height: 100dvh !important;
+                    z-index: 999999 !important;
+                    transform: translateX(0) !important;
+                    visibility: visible !important;
+                    overflow-y: auto !important;
+                    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.25) !important;
+                }
+
+                /* ضمان إظهار زر فتح القائمة الجانبية >> أعلى الشاشة دائماً */
+                [data-testid="stSidebarCollapsedControl"],
+                [data-testid="collapsedControl"] {
+                    z-index: 999998 !important;
+                    visibility: visible !important;
+                }
+
+                /* توسيع المحتوى الرئيسي ليأخذ كامل عرض شاشة الهاتف */
+                [data-testid="stMain"],
+                .main {
+                    width: 100% !important;
+                    max-width: 100vw !important;
+                    flex: 1 1 100% !important;
+                    margin-left: 0 !important;
+                    margin-right: 0 !important;
+                }
+
                 /* تقليل الهوامش الجانبية وضبط الهامش العلوي لمنع التداخل مع شريط Streamlit */
                 .block-container,
                 [data-testid="stMainBlockContainer"] {
@@ -110,7 +163,6 @@ def inject_rtl_styles() -> None:
                     font-size: 1.5rem !important;
                     line-height: 1.35 !important;
                     margin-bottom: 0.35rem !important;
-                    word-break: break-word !important;
                 }
                 h2 {
                     font-size: 1.2rem !important;
@@ -137,8 +189,8 @@ def inject_rtl_styles() -> None:
                     min-width: 100% !important;
                 }
 
-                /* إبقاء صفوف ملفات الشريط الجانبي متراصفة بأناقة */
-                [data-testid="stSidebar"] [data-testid="stHorizontalBlock"] {
+                /* إبقاء صفوف ملفات الشريط الجانبي متراصفة بأناقة داخل الدرج */
+                section[data-testid="stSidebar"] [data-testid="stHorizontalBlock"] {
                     flex-direction: row !important;
                     align-items: center !important;
                     gap: 0.4rem !important;
@@ -203,7 +255,7 @@ def main() -> None:
         page_title="AskMe — مساعدك الدراسي الذكي",
         page_icon="🎓",
         layout="wide",
-        initial_sidebar_state="auto",
+        initial_sidebar_state="collapsed",
     )
     inject_rtl_styles()
 
