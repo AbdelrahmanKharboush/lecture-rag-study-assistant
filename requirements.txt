@@ -1,0 +1,26 @@
+# ==============================================================================
+# Requirements for Lecture RAG Study Assistant
+# Recommended: Python 3.10 or newer (3.11 / 3.12)
+# ==============================================================================
+
+# --- Gemini API (Official modern SDK) ---
+google-genai>=1.10.0,<2.0.0
+
+# --- PDF text extraction ---
+PyMuPDF>=1.24.0,<2.0.0
+
+# --- Vector Database ---
+chromadb>=0.6.0,<2.0.0
+
+# --- Interactive Web UI ---
+streamlit>=1.40.0,<2.0.0
+
+# --- Settings management and shared Data Contracts ---
+pydantic>=2.9.0,<3.0.0
+pydantic-settings>=2.6.0,<3.0.0
+python-dotenv>=1.0.1,<2.0.0
+
+# --- Testing and code quality (Team & Member 10) ---
+pytest>=8.3.0,<9.0.0
+pytest-mock>=3.14.0,<4.0.0
+ruff>=0.8.0,<1.0.0

@@ -1,0 +1,28 @@
+# البيئة الافتراضية لبايثون
+.venv/
+venv/
+env/
+
+# ملفات متغيرات البيئة الحساسة
+.env
+.env.local
+
+# ملفات الكاش في بايثون
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# البيانات المحلية والملفات المرفوعة وقاعدة البيانات المتجهة
+data/uploads/*
+!data/uploads/.gitkeep
+data/chroma_db/*
+!data/chroma_db/.gitkeep
+
+# ملفات النظام والمحررات
+.DS_Store
+Thumbs.db
+*.log
+.agents/
