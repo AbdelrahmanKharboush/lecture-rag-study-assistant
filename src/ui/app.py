@@ -63,13 +63,134 @@ def init_services(
 
 
 def inject_rtl_styles() -> None:
-    """تنسيق مريح للقراءة باللغة العربية (RTL) داخل Streamlit."""
+    """تنسيق مريح للقراءة باللغة العربية (RTL) ومتجاوب بالكامل مع شاشات الهاتف (Portrait Mode)."""
     st.markdown(
         """
         <style>
-            .stApp { direction: rtl; text-align: right; }
-            .stChatMessage { direction: rtl; text-align: right; }
-            .stMarkdown, .stTextInput, .stSelectbox { direction: rtl; text-align: right; }
+            /* --- تنسيق RTL العام ومنع التمرير الأفقي --- */
+            html, body, .stApp, [data-testid="stAppViewContainer"] {
+                overflow-x: hidden !important;
+            }
+            .stApp {
+                direction: rtl;
+                text-align: right;
+            }
+            .stChatMessage,
+            .stMarkdown,
+            .stTextInput,
+            .stSelectbox,
+            .stMultiSelect,
+            .stRadio,
+            [data-testid="stExpander"] {
+                direction: rtl;
+                text-align: right;
+                overflow-wrap: anywhere;
+                word-break: break-word;
+            }
+            .stMarkdown table {
+                display: block;
+                max-width: 100%;
+                overflow-x: auto;
+            }
+
+            /* --- تحسين تجاوب الواجهة للهواتف في الوضع الطولي (Portrait Mode) --- */
+            @media (max-width: 768px) {
+                /* تقليل الهوامش الجانبية وضبط الهامش العلوي لمنع التداخل مع شريط Streamlit */
+                .block-container,
+                [data-testid="stMainBlockContainer"] {
+                    padding-top: 3.25rem !important;
+                    padding-bottom: 4.5rem !important;
+                    padding-left: 0.75rem !important;
+                    padding-right: 0.75rem !important;
+                    max-width: 100% !important;
+                }
+
+                /* تصغير العناوين تلقائياً ومنع قصّها أو تداخلها مع الأيقونات */
+                h1 {
+                    font-size: 1.5rem !important;
+                    line-height: 1.35 !important;
+                    margin-bottom: 0.35rem !important;
+                    word-break: break-word !important;
+                }
+                h2 {
+                    font-size: 1.2rem !important;
+                    line-height: 1.35 !important;
+                }
+                h3 {
+                    font-size: 1.05rem !important;
+                    line-height: 1.35 !important;
+                }
+
+                /* التفاف الأعمدة رأسياً بعرض 100% في المحتوى الرئيسي بدلاً من انضغاطها */
+                [data-testid="stMain"] [data-testid="stHorizontalBlock"],
+                .main [data-testid="stHorizontalBlock"] {
+                    flex-direction: column !important;
+                    flex-wrap: wrap !important;
+                    gap: 0.65rem !important;
+                }
+                [data-testid="stMain"] [data-testid="stColumn"],
+                [data-testid="stMain"] [data-testid="column"],
+                .main [data-testid="stColumn"],
+                .main [data-testid="column"] {
+                    width: 100% !important;
+                    flex: 1 1 100% !important;
+                    min-width: 100% !important;
+                }
+
+                /* إبقاء صفوف ملفات الشريط الجانبي متراصفة بأناقة */
+                [data-testid="stSidebar"] [data-testid="stHorizontalBlock"] {
+                    flex-direction: row !important;
+                    align-items: center !important;
+                    gap: 0.4rem !important;
+                }
+
+                /* جعل الأزرار بعرض كامل ومناسبة للضغط باللمس */
+                [data-testid="stMain"] .stButton > button,
+                [data-testid="stMain"] .stDownloadButton > button {
+                    width: 100% !important;
+                    min-height: 2.75rem !important;
+                    font-size: 0.95rem !important;
+                    padding: 0.5rem 0.75rem !important;
+                }
+
+                /* ضبط التبويبات لتناسب عرض الهاتف بدون تمرير أفقي */
+                [data-baseweb="tab-list"] {
+                    gap: 0.25rem !important;
+                    flex-wrap: wrap !important;
+                    justify-content: space-between !important;
+                }
+                [data-baseweb="tab"] {
+                    flex: 1 1 auto !important;
+                    padding: 0.45rem 0.55rem !important;
+                    font-size: 0.85rem !important;
+                    min-height: 2.4rem !important;
+                    justify-content: center !important;
+                }
+                [data-baseweb="tab"] p {
+                    font-size: 0.85rem !important;
+                    white-space: nowrap !important;
+                }
+
+                /* ضبط رسائل المحادثة وحقل الإدخال */
+                [data-testid="stChatMessage"] {
+                    padding: 0.65rem 0.75rem !important;
+                    gap: 0.5rem !important;
+                    font-size: 0.94rem !important;
+                    max-width: 100% !important;
+                }
+                [data-testid="stChatInput"] {
+                    padding-left: 0.25rem !important;
+                    padding-right: 0.25rem !important;
+                }
+
+                /* ضبط مقاييس النتائج وبطاقات المصادر */
+                [data-testid="stMetricValue"] {
+                    font-size: 1.5rem !important;
+                }
+                [data-testid="stExpander"] summary {
+                    font-size: 0.9rem !important;
+                }
+            }
         </style>
         """,
         unsafe_allow_html=True,
@@ -82,6 +203,7 @@ def main() -> None:
         page_title="AskMe — مساعدك الدراسي الذكي",
         page_icon="🎓",
         layout="wide",
+        initial_sidebar_state="auto",
     )
     inject_rtl_styles()
 
@@ -103,7 +225,7 @@ def main() -> None:
     all_indexed_names = [f.source_file for f in vector_store.list_indexed_files()]
 
     tab_chat, tab_mcq, tab_summary = st.tabs(
-        ["💬 المحادثة والمصادر", "📝 أسئلة تدريبية (MCQs)", "📑 ملخصات المذاكرة"]
+        ["💬 المحادثة", "📝 أسئلة (MCQs)", "📑 الملخصات"]
     )
 
     with tab_chat:

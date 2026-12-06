@@ -95,13 +95,18 @@ def render_sidebar(
 
         # عرض إحصائيات كل ملف وزر حذفه
         for info in indexed_files:
-            col1, col2 = st.columns([4, 1])
+            col1, col2 = st.columns([4, 1], vertical_alignment="center")
             with col1:
                 st.caption(
                     f"📄 **{info.source_file}** — {len(info.pages)} صفحة ({info.total_chunks} مقطع)"
                 )
             with col2:
-                if st.button("🗑️", key=f"del_{info.source_file}", help="حذف المحاضرة"):
+                if st.button(
+                    "🗑️",
+                    key=f"del_{info.source_file}",
+                    help="حذف المحاضرة",
+                    use_container_width=True,
+                ):
                     vector_store.delete_source_file(info.source_file)
                     st.rerun()
 

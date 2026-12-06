@@ -36,7 +36,7 @@ def render_mcq_tab(mcq_generator: MCQGenerator, available_files: list[str]) -> N
         placeholder="مثال: خوارزمية Backpropagation أو الفصل الثاني...",
     )
 
-    if st.button("✨ توليد الأسئلة التدريبية", type="primary"):
+    if st.button("✨ توليد الأسئلة التدريبية", type="primary", use_container_width=True):
         with st.spinner("جاري إعداد الأسئلة من محتوى المحاضرة..."):
             mcq_set = mcq_generator.generate_mcqs(
                 source_file=chosen_file,
@@ -68,7 +68,7 @@ def render_mcq_tab(mcq_generator: MCQGenerator, available_files: list[str]) -> N
             user_answers[idx] = selected
         st.write("")
 
-    if st.button("✅ تصحيح الإجابات وعرض التفسير"):
+    if st.button("✅ تصحيح الإجابات وعرض التفسير", use_container_width=True):
         st.session_state["mcq_submitted"] = True
 
     if st.session_state.get("mcq_submitted"):
@@ -110,7 +110,7 @@ def render_summary_tab(summarizer: LectureSummarizer, available_files: list[str]
             format_func=lambda m: m.value,
         )
 
-    if st.button("🧠 إنشاء الملخص", type="primary"):
+    if st.button("🧠 إنشاء الملخص", type="primary", use_container_width=True):
         with st.spinner("جاري تحليل المحاضرة وإنشاء الملخص..."):
             summary = summarizer.summarize_lecture(source_file=chosen_file, mode=mode)
             st.session_state["current_summary"] = summary
@@ -129,4 +129,5 @@ def render_summary_tab(summarizer: LectureSummarizer, available_files: list[str]
             data=summary.content_markdown,
             file_name=f"summary_{chosen_file}.md",
             mime="text/markdown",
+            use_container_width=True,
         )

@@ -21,7 +21,7 @@ def render_chat_tab(rag_engine: RAGEngine, selected_files: list[str]) -> None:
     if "chat_messages" not in st.session_state:
         st.session_state.chat_messages = []
 
-    col_info, col_clear = st.columns([5, 1])
+    col_info, col_clear = st.columns([4, 1], vertical_alignment="center")
     with col_info:
         if selected_files:
             st.caption(f"نطاق البحث الحالي: {', '.join(selected_files)}")
