@@ -18,6 +18,15 @@ from src.vectorstore.chroma_store import ChromaVectorStore
 from src.vectorstore.embeddings import GeminiEmbeddingService
 
 
+def _clear_store_safely(vector_store: ChromaVectorStore) -> None:
+    """تنظيف الجلسة بأمان مع دعم التوافق الخلفي."""
+    if hasattr(vector_store, "clear_session"):
+        vector_store.clear_session()
+    else:
+        for indexed in vector_store.list_indexed_files():
+            vector_store.delete_source_file(indexed.source_file)
+
+
 def render_sidebar(
     settings: Settings,
     embedding_service: GeminiEmbeddingService,
@@ -111,7 +120,7 @@ def render_sidebar(
                 ):
                     vector_store.delete_source_file(info.source_file)
                     if not vector_store.list_indexed_files():
-                        vector_store.clear_session()
+                        _clear_store_safely(vector_store)
                         st.session_state["chat_messages"] = []
                         st.session_state.pop("current_mcq_set", None)
                         st.session_state.pop("current_summary", None)
@@ -123,7 +132,7 @@ def render_sidebar(
             use_container_width=True,
             help="حذف جميع المحاضرات المفهرسة والملفات المؤقتة في جلستك الحالية.",
         ):
-            vector_store.clear_session()
+            _clear_store_safely(vector_store)
             st.session_state["chat_messages"] = []
             st.session_state.pop("current_mcq_set", None)
             st.session_state.pop("current_summary", None)

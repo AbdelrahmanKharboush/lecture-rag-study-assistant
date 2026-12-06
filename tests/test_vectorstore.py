@@ -125,3 +125,47 @@ def test_per_session_isolation_and_cleanup(
     # تنظيف جلسة B في نهاية الاختبار
     store_b.clear_session()
     assert store_b.list_indexed_files() == []
+
+
+def test_get_session_services_real_instantiation_and_isolation(
+    test_settings: Settings,
+    mock_gemini_client: MagicMock,
+    sample_chunks: list[TextChunk],
+    monkeypatch,
+) -> None:
+    """اختبار حقيقي يستدعي get_session_services فعلياً بدون محاكاة لـ ChromaVectorStore."""
+    from src.ui import app as app_module
+
+    emb_service = GeminiEmbeddingService(settings=test_settings, client=mock_gemini_client)
+
+    # محاكاة جلسة المستخدم الأول
+    session_state_1: dict[str, object] = {}
+    monkeypatch.setattr(app_module.st, "session_state", session_state_1)
+    store_1, rag_1, mcq_1, sum_1 = app_module.get_session_services(
+        settings=test_settings,
+        embedding_service=emb_service,
+    )
+    assert store_1.collection_name.startswith("askme_session_")
+    assert store_1.use_ephemeral is True
+    assert rag_1.vector_store is store_1
+    assert mcq_1.vector_store is store_1
+    assert sum_1.vector_store is store_1
+
+    # إضافة بيانات لجلسة المستخدم الأول
+    vectors = emb_service.embed_documents([c.text for c in sample_chunks])
+    store_1.add_chunks(sample_chunks, vectors)
+    assert len(store_1.list_indexed_files()) == 1
+
+    # محاكاة جلسة مستخدم ثانٍ جديدة تماماً
+    session_state_2: dict[str, object] = {}
+    monkeypatch.setattr(app_module.st, "session_state", session_state_2)
+    store_2, _, _, _ = app_module.get_session_services(
+        settings=test_settings,
+        embedding_service=emb_service,
+    )
+    assert store_2.collection_name != store_1.collection_name
+    assert store_2.list_indexed_files() == []
+
+    # تنظيف الجلستين
+    store_1.clear_session()
+    store_2.clear_session()

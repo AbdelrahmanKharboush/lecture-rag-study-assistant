@@ -7,6 +7,8 @@
 
 from __future__ import annotations
 
+import importlib
+import inspect
 import sqlite3
 import sys
 import tempfile
@@ -35,6 +37,7 @@ from src.study_tools.summarizer import LectureSummarizer  # noqa: E402
 from src.ui.components.chat_tab import render_chat_tab  # noqa: E402
 from src.ui.components.sidebar import render_sidebar  # noqa: E402
 from src.ui.components.study_tabs import render_mcq_tab, render_summary_tab  # noqa: E402
+from src.vectorstore import chroma_store as chroma_store_module  # noqa: E402
 from src.vectorstore.chroma_store import ChromaVectorStore  # noqa: E402
 from src.vectorstore.embeddings import GeminiEmbeddingService  # noqa: E402
 
@@ -59,12 +62,26 @@ def get_session_services(
     if "session_services" not in st.session_state:
         session_id: str = st.session_state["session_id"]
         session_temp_dir = Path(tempfile.gettempdir()) / "askme_sessions" / session_id
-        vector_store = ChromaVectorStore(
-            collection_name=f"askme_session_{session_id}",
-            settings=settings,
-            use_ephemeral=True,
-            session_temp_dir=session_temp_dir,
-        )
+
+        # ضمان استخدام أحدث نسخة من ChromaVectorStore حتى أثناء Hot Reload على Streamlit Cloud
+        store_cls = chroma_store_module.ChromaVectorStore
+        init_params = inspect.signature(store_cls.__init__).parameters
+        if "use_ephemeral" not in init_params or "session_temp_dir" not in init_params:
+            importlib.reload(chroma_store_module)
+            store_cls = chroma_store_module.ChromaVectorStore
+            init_params = inspect.signature(store_cls.__init__).parameters
+
+        store_kwargs: dict[str, object] = {
+            "persist_dir": session_temp_dir,
+            "collection_name": f"askme_session_{session_id}",
+            "settings": settings,
+        }
+        if "use_ephemeral" in init_params:
+            store_kwargs["use_ephemeral"] = True
+        if "session_temp_dir" in init_params:
+            store_kwargs["session_temp_dir"] = session_temp_dir
+
+        vector_store = store_cls(**store_kwargs)
         rag_engine = RAGEngine(
             embedding_service=embedding_service,
             vector_store=vector_store,

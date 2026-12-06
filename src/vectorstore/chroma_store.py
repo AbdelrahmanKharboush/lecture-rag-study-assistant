@@ -43,12 +43,16 @@ class ChromaVectorStore:
         settings: Settings | None = None,
         use_ephemeral: bool = False,
         session_temp_dir: str | Path | None = None,
+        persist_directory: str | Path | None = None,
     ) -> None:
         self.settings = settings or get_settings()
         self.collection_name = collection_name or self.settings.chroma_collection_name
         self.use_ephemeral = use_ephemeral
+        resolved_persist = persist_directory or persist_dir
         self.session_temp_dir: Path | None = (
-            Path(session_temp_dir) if session_temp_dir is not None else None
+            Path(session_temp_dir)
+            if session_temp_dir is not None
+            else (Path(resolved_persist) if (use_ephemeral and resolved_persist is not None) else None)
         )
 
         if self.session_temp_dir is not None:
@@ -61,7 +65,7 @@ class ChromaVectorStore:
             # تخزين مؤقت ومعزول في الذاكرة لكل جلسة مستخدم على السيرفر
             self.client = chromadb.EphemeralClient()
         else:
-            target_dir = Path(persist_dir or self.settings.chroma_persist_dir)
+            target_dir = Path(resolved_persist or self.settings.chroma_persist_dir)
             try:
                 target_dir.mkdir(parents=True, exist_ok=True)
             except OSError:
