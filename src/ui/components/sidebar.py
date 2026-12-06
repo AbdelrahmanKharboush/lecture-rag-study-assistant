@@ -31,13 +31,15 @@ def render_sidebar(
     """
     with st.sidebar:
         st.header("📚 مكتبة AskMe")
-        st.caption("إدارة ورفع ملفات المحاضرات")
+        st.caption("🔒 جلستك معزولة وخاصة بك فقط — لا يرى أي مستخدم آخر ملفاتك.")
 
+        uploader_version = st.session_state.get("uploader_version", 0)
         uploaded_files = st.file_uploader(
             "ارفع ملفات المحاضرات (PDF)",
             type=["pdf"],
             accept_multiple_files=True,
-            help="يتم استخراج النصوص وحفظ أرقام الصفحات تلقائياً.",
+            key=f"pdf_uploader_{uploader_version}",
+            help="يتم استخراج النصوص وحفظ أرقام الصفحات في جلستك الخاصة فقط.",
         )
 
         if uploaded_files and st.button("🚀 معالجة وفهرسة الملفات", use_container_width=True):
@@ -108,6 +110,24 @@ def render_sidebar(
                     use_container_width=True,
                 ):
                     vector_store.delete_source_file(info.source_file)
+                    if not vector_store.list_indexed_files():
+                        vector_store.clear_session()
+                        st.session_state["chat_messages"] = []
+                        st.session_state.pop("current_mcq_set", None)
+                        st.session_state.pop("current_summary", None)
                     st.rerun()
+
+        st.divider()
+        if st.button(
+            "🧹 مسح جميع ملفات الجلسة",
+            use_container_width=True,
+            help="حذف جميع المحاضرات المفهرسة والملفات المؤقتة في جلستك الحالية.",
+        ):
+            vector_store.clear_session()
+            st.session_state["chat_messages"] = []
+            st.session_state.pop("current_mcq_set", None)
+            st.session_state.pop("current_summary", None)
+            st.session_state["uploader_version"] = uploader_version + 1
+            st.rerun()
 
         return selected_files

@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import sqlite3
 import sys
+import tempfile
+import uuid
 from pathlib import Path
 
 # ضمان توافق sqlite3 مع ChromaDB على Linux (Streamlit Community Cloud) قبل أي استيراد
@@ -38,28 +40,54 @@ from src.vectorstore.embeddings import GeminiEmbeddingService  # noqa: E402
 
 
 @st.cache_resource
-def init_services(
-    _settings: Settings,
-) -> tuple[GeminiEmbeddingService, ChromaVectorStore, RAGEngine, MCQGenerator, LectureSummarizer]:
-    """تهيئة الخدمات المشتركة مرة واحدة وحفظها في الذاكرة لتسريع الواجهة."""
-    embedding_service = GeminiEmbeddingService(settings=_settings)
-    vector_store = ChromaVectorStore(settings=_settings)
-    rag_engine = RAGEngine(
-        embedding_service=embedding_service,
-        vector_store=vector_store,
-        settings=_settings,
-    )
-    mcq_generator = MCQGenerator(
-        embedding_service=embedding_service,
-        vector_store=vector_store,
-        settings=_settings,
-    )
-    summarizer = LectureSummarizer(
-        vector_store=vector_store,
-        client=embedding_service.client,
-        settings=_settings,
-    )
-    return embedding_service, vector_store, rag_engine, mcq_generator, summarizer
+def init_embedding_service(_settings: Settings) -> GeminiEmbeddingService:
+    """تهيئة نموذج التضمين وعميل Gemini مرة واحدة فقط (موارد غير مرتبطة ببيانات المستخدمين)."""
+    return GeminiEmbeddingService(settings=_settings)
+
+
+def get_session_services(
+    settings: Settings,
+    embedding_service: GeminiEmbeddingService,
+) -> tuple[ChromaVectorStore, RAGEngine, MCQGenerator, LectureSummarizer]:
+    """
+    إنشاء خدمات معزولة تماماً لكل زائر/جلسة داخل `st.session_state`
+    باستخدام `session_id` فريد وقاعدة ChromaDB مؤقتة خاصة بهذه الجلسة فقط.
+    """
+    if "session_id" not in st.session_state:
+        st.session_state["session_id"] = uuid.uuid4().hex
+
+    if "session_services" not in st.session_state:
+        session_id: str = st.session_state["session_id"]
+        session_temp_dir = Path(tempfile.gettempdir()) / "askme_sessions" / session_id
+        vector_store = ChromaVectorStore(
+            collection_name=f"askme_session_{session_id}",
+            settings=settings,
+            use_ephemeral=True,
+            session_temp_dir=session_temp_dir,
+        )
+        rag_engine = RAGEngine(
+            embedding_service=embedding_service,
+            vector_store=vector_store,
+            settings=settings,
+        )
+        mcq_generator = MCQGenerator(
+            embedding_service=embedding_service,
+            vector_store=vector_store,
+            settings=settings,
+        )
+        summarizer = LectureSummarizer(
+            vector_store=vector_store,
+            client=embedding_service.client,
+            settings=settings,
+        )
+        st.session_state["session_services"] = (
+            vector_store,
+            rag_engine,
+            mcq_generator,
+            summarizer,
+        )
+
+    return st.session_state["session_services"]
 
 
 def inject_rtl_styles() -> None:
@@ -272,7 +300,11 @@ def main() -> None:
         )
         st.stop()
 
-    embedding_service, vector_store, rag_engine, mcq_generator, summarizer = init_services(settings)
+    embedding_service = init_embedding_service(settings)
+    vector_store, rag_engine, mcq_generator, summarizer = get_session_services(
+        settings=settings,
+        embedding_service=embedding_service,
+    )
     selected_files = render_sidebar(settings, embedding_service, vector_store)
     all_indexed_names = [f.source_file for f in vector_store.list_indexed_files()]
 

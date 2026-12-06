@@ -65,3 +65,63 @@ def test_chroma_store_upsert_search_list_and_delete(
 
     store.delete_source_file("nlp_lec3.pdf")
     assert store.list_indexed_files() == []
+
+
+def test_per_session_isolation_and_cleanup(
+    test_settings: Settings,
+    sample_chunks: list[TextChunk],
+    tmp_path,
+) -> None:
+    """التأكد من عزل بيانات كل مستخدم في جلسته الخاصة وتنظيف الملفات المؤقتة عند المسح."""
+    session_a_dir = tmp_path / "session_a"
+    session_b_dir = tmp_path / "session_b"
+
+    store_a = ChromaVectorStore(
+        collection_name="askme_session_user_a",
+        settings=test_settings,
+        use_ephemeral=True,
+        session_temp_dir=session_a_dir,
+    )
+    store_b = ChromaVectorStore(
+        collection_name="askme_session_user_b",
+        settings=test_settings,
+        use_ephemeral=True,
+        session_temp_dir=session_b_dir,
+    )
+
+    vectors = [
+        [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    ]
+
+    # المستخدم A يرفع ملفاته في جلسته
+    store_a.add_chunks(sample_chunks, vectors)
+    temp_file_a = session_a_dir / "nlp_lec3.pdf"
+    temp_file_a.write_bytes(b"%PDF-1.4 dummy")
+
+    # المستخدم B يجب أن يبدأ بمساحة فارغة تماماً ولا يرى ملفات A
+    assert len(store_a.list_indexed_files()) == 1
+    assert store_b.list_indexed_files() == []
+    assert store_b.search(query_embedding=vectors[0], top_k=3) == []
+
+    # المستخدم B يرفع ملفه الخاص
+    chunk_b = TextChunk(
+        chunk_id="b_only_p1_c0",
+        text="محاضرة خاصة بالمستخدم الثاني فقط.",
+        source_file="user_b_lec.pdf",
+        page_number=1,
+        chunk_index=0,
+        file_hash="hash_b",
+    )
+    store_b.add_chunks([chunk_b], [vectors[0]])
+
+    # مسح جلسة A ينظف بياناته وملفاته المؤقتة دون المساس بجلسة B
+    store_a.clear_session()
+    assert store_a.list_indexed_files() == []
+    assert not temp_file_a.exists()
+    assert len(store_b.list_indexed_files()) == 1
+    assert store_b.list_indexed_files()[0].source_file == "user_b_lec.pdf"
+
+    # تنظيف جلسة B في نهاية الاختبار
+    store_b.clear_session()
+    assert store_b.list_indexed_files() == []

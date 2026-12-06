@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import shutil
 import sqlite3
 import sys
 import tempfile
@@ -33,25 +34,43 @@ from src.config.settings import Settings, get_settings
 
 
 class ChromaVectorStore:
-    """واجهة التعامل مع قاعدة البيانات المتجهة ChromaDB لحفظ واسترجاع مقاطع المحاضرات."""
+    """واجهة التعامل مع قاعدة البيانات المتجهة ChromaDB مع دعم العزل الكامل لكل جلسة."""
 
     def __init__(
         self,
         persist_dir: str | Path | None = None,
         collection_name: str | None = None,
         settings: Settings | None = None,
+        use_ephemeral: bool = False,
+        session_temp_dir: str | Path | None = None,
     ) -> None:
         self.settings = settings or get_settings()
-        target_dir = Path(persist_dir or self.settings.chroma_persist_dir)
-        try:
-            target_dir.mkdir(parents=True, exist_ok=True)
-        except OSError:
-            target_dir = Path(tempfile.gettempdir()) / "lecture_rag_study_assistant" / "chroma_db"
-            target_dir.mkdir(parents=True, exist_ok=True)
+        self.collection_name = collection_name or self.settings.chroma_collection_name
+        self.use_ephemeral = use_ephemeral
+        self.session_temp_dir: Path | None = (
+            Path(session_temp_dir) if session_temp_dir is not None else None
+        )
 
-        self.client = chromadb.PersistentClient(path=str(target_dir))
+        if self.session_temp_dir is not None:
+            try:
+                self.session_temp_dir.mkdir(parents=True, exist_ok=True)
+            except OSError:
+                self.session_temp_dir = None
+
+        if self.use_ephemeral:
+            # تخزين مؤقت ومعزول في الذاكرة لكل جلسة مستخدم على السيرفر
+            self.client = chromadb.EphemeralClient()
+        else:
+            target_dir = Path(persist_dir or self.settings.chroma_persist_dir)
+            try:
+                target_dir.mkdir(parents=True, exist_ok=True)
+            except OSError:
+                target_dir = Path(tempfile.gettempdir()) / "lecture_rag_study_assistant" / "chroma_db"
+                target_dir.mkdir(parents=True, exist_ok=True)
+            self.client = chromadb.PersistentClient(path=str(target_dir))
+
         self.collection = self.client.get_or_create_collection(
-            name=collection_name or self.settings.chroma_collection_name,
+            name=self.collection_name,
             metadata={"hnsw:space": "cosine"},
         )
 
@@ -218,8 +237,36 @@ class ChromaVectorStore:
         ]
 
     def delete_source_file(self, source_file: str) -> None:
-        """حذف جميع المقاطع التابعة لملف محاضرة معيّن من قاعدة البيانات."""
+        """حذف جميع المقاطع التابعة لملف محاضرة معيّن وتنظيف أي نسخة مؤقتة له في الجلسة."""
         self.collection.delete(where={"source_file": source_file})
+        if self.session_temp_dir is not None and self.session_temp_dir.exists():
+            candidate = self.session_temp_dir / Path(source_file).name
+            try:
+                candidate.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+    def clear_session(self) -> None:
+        """حذف جميع مقاطع الجلسة الحالية وتنظيف مجلدها المؤقت بالكامل."""
+        try:
+            self.client.delete_collection(name=self.collection_name)
+        except Exception:  # noqa: BLE001
+            existing = self.collection.get()
+            ids = existing.get("ids", [])
+            if ids:
+                self.collection.delete(ids=ids)
+
+        self.collection = self.client.get_or_create_collection(
+            name=self.collection_name,
+            metadata={"hnsw:space": "cosine"},
+        )
+
+        if self.session_temp_dir is not None and self.session_temp_dir.exists():
+            shutil.rmtree(self.session_temp_dir, ignore_errors=True)
+            try:
+                self.session_temp_dir.mkdir(parents=True, exist_ok=True)
+            except OSError:
+                pass
 
     def file_exists(self, file_hash: str) -> bool:
         """التحقق مما إذا كان الملف (بنفس البصمة) مفهرساً مسبقاً لتجنب التكرار."""
